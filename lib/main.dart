@@ -43,6 +43,29 @@ Future<Map<String, Object?>?> showSearchablePicker(BuildContext context, String 
   return result;
 }
 
+Future<void> addExpenseFromDashboard(BuildContext context) async {
+  final categories = await ClinicDatabase.instance.listExpenseCategories();
+  if (!context.mounted) return;
+  if (categories.isEmpty) { ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('أضف مصروفاً محفوظاً أولاً من صفحة المصروفات'))); return; }
+  Map<String,Object?> selected = categories.first;
+  final amount = TextEditingController(text: '${selected['default_amount'] ?? 0}');
+  final note = TextEditingController();
+  DateTime spentAt = DateTime.now();
+  final key = GlobalKey<FormState>();
+  final ok = await showDialog<bool>(context: context, builder: (c) => StatefulBuilder(builder: (c, sd) => Directionality(
+    textDirection: ui.TextDirection.rtl,
+    child: AlertDialog(backgroundColor: card, title: const Text('إضافة مصروف'), content: Form(key: key, child: Column(mainAxisSize: MainAxisSize.min, children: [
+      ListTile(title: Text('المصروف: ${selected['name']}'), trailing: const Icon(Icons.search), onTap: () async { final v = await showSearchablePicker(c, 'اختيار المصروف', categories, (x) => '${x['name']} — ${x['default_amount'] ?? 0}'); if (v != null) sd(() { selected = v; amount.text = '${v['default_amount'] ?? 0}'; }); }),
+      TextFormField(controller: amount, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'التكلفة'), validator: (v) => double.tryParse(v ?? '') == null ? 'أدخل تكلفة صحيحة' : null),
+      TextField(controller: note, decoration: const InputDecoration(labelText: 'ملاحظات')),
+      ListTile(title: const Text('التاريخ والوقت'), subtitle: Text(DateFormat('yyyy-MM-dd HH:mm').format(spentAt)), onTap: () async { final d = await chooseDateTime(c, spentAt); if (d != null) sd(() => spentAt = d); }),
+    ])), actions: [TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('إلغاء')), FilledButton(onPressed: () { if (key.currentState!.validate()) Navigator.pop(c, true); }, child: const Text('حفظ'))],
+    ),
+  )));
+  if (ok == true) await ClinicDatabase.instance.addExpense('${selected['name']}', double.parse(amount.text), note.text, spentAt);
+  amount.dispose(); note.dispose();
+}
+
 Future<DateTime?> chooseDateTime(BuildContext context, DateTime initial) async {
   final date = await showDatePicker(context: context, initialDate: initial, firstDate: DateTime(2000), lastDate: DateTime.now().add(const Duration(days: 1460)));
   if (date == null || !context.mounted) return null;
@@ -188,7 +211,7 @@ class DashboardPage extends StatelessWidget {
             FilledButton.icon(style:FilledButton.styleFrom(backgroundColor:purple), onPressed:()=>onNavigate(2), icon:const Icon(Icons.add), label:const Text('حجز موعد')),
             OutlinedButton.icon(onPressed:()=>onNavigate(1), icon:const Icon(Icons.person_add), label:const Text('إضافة مريض')),
             OutlinedButton.icon(onPressed:()=>onNavigate(3), icon:const Icon(Icons.receipt_long), label:const Text('فاتورة جديدة')),
-            OutlinedButton.icon(onPressed:()=>onNavigate(5), icon:const Icon(Icons.money_off), label:const Text('إضافة مصروف')),
+            OutlinedButton.icon(onPressed:()=>addExpenseFromDashboard(context), icon:const Icon(Icons.money_off), label:const Text('إضافة مصروف')),
           ])
         ]))),
         const SizedBox(height:14),
@@ -732,36 +755,37 @@ class ExpensesPage extends StatefulWidget {
   @override State<ExpensesPage> createState() => _ExpensesPageState();
 }
 class _ExpensesPageState extends State<ExpensesPage> {
-  Future<void> add() async {
-    final categories = await ClinicDatabase.instance.listExpenseCategories();
-    if (!mounted) return;
-    Map<String,Object?>? selected = categories.isEmpty ? null : categories.first;
-    final amount = TextEditingController(), note = TextEditingController();
-    DateTime spentAt = DateTime.now();
+  Future<void> edit([Map<String,Object?>? item]) async {
+    final name = TextEditingController(text: '${item?['name'] ?? ''}');
+    final amount = TextEditingController(text: '${item?['default_amount'] ?? ''}');
     final key = GlobalKey<FormState>();
-    final ok = await showDialog<bool>(context: context, builder: (c) => StatefulBuilder(builder: (c, sd) => Directionality(
-      textDirection: ui.TextDirection.rtl,
-      child: AlertDialog(backgroundColor: card, title: const Text('إضافة مصروف عام'),
-        content: Form(key: key, child: Column(mainAxisSize: MainAxisSize.min, children: [
-          ListTile(title: Text(selected == null ? 'اختر نوع المصروف' : 'نوع المصروف: ${selected!['name']}'), trailing: const Icon(Icons.search), onTap: () async {
-            final v = await showSearchablePicker(c, 'نوع المصروف', categories, (x) => '${x['name']}');
-            if (v != null) sd(() => selected = v);
-          }),
-          TextFormField(controller: amount, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'التكلفة'), validator: (v) => double.tryParse(v ?? '') == null ? 'أدخل تكلفة صحيحة' : null),
-          TextField(controller: note, decoration: const InputDecoration(labelText: 'ملاحظات')),
-          ListTile(title: const Text('التاريخ والوقت'), subtitle: Text(DateFormat('yyyy-MM-dd HH:mm').format(spentAt)), onTap: () async { final d = await chooseDateTime(c, spentAt); if (d != null) sd(() => spentAt = d); }),
-        ])),
-        actions: [TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('إلغاء')), FilledButton(onPressed: () { if (selected != null && key.currentState!.validate()) Navigator.pop(c, true); }, child: const Text('حفظ'))],
-      ),
+    final ok = await showDialog<bool>(context: context, builder: (c) => Directionality(textDirection: ui.TextDirection.rtl, child: AlertDialog(
+      backgroundColor: card, title: Text(item == null ? 'إضافة مصروف محفوظ' : 'تعديل مصروف محفوظ'),
+      content: Form(key: key, child: Column(mainAxisSize: MainAxisSize.min, children: [
+        TextFormField(controller: name, decoration: const InputDecoration(labelText: 'اسم المصروف'), validator: (v) => v == null || v.trim().isEmpty ? 'أدخل اسم المصروف' : null),
+        TextFormField(controller: amount, decoration: const InputDecoration(labelText: 'التكلفة الافتراضية'), keyboardType: const TextInputType.numberWithOptions(decimal: true), validator: (v) => double.tryParse(v ?? '') == null ? 'أدخل تكلفة صحيحة' : null),
+      ])),
+      actions: [TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('إلغاء')), FilledButton(onPressed: () { if (key.currentState!.validate()) Navigator.pop(c, true); }, child: const Text('حفظ'))],
     )));
-    if (ok == true) { await ClinicDatabase.instance.addExpense('${selected!['name']}', double.parse(amount.text), note.text, spentAt); if (mounted) setState(() {}); }
-    amount.dispose(); note.dispose();
+    if (ok == true) {
+      try {
+        if (item == null) await ClinicDatabase.instance.addExpenseCategory(name.text, double.parse(amount.text));
+        else await ClinicDatabase.instance.updateExpenseCategory(item['id'] as int, name.text, double.parse(amount.text));
+        if (mounted) setState(() {});
+      } catch (e) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e'))); }
+    }
+    name.dispose(); amount.dispose();
   }
   @override Widget build(BuildContext context) => FutureBuilder<List<Map<String,Object?>>>(
-    future: ClinicDatabase.instance.financeExpenses(), builder: (c, s) => ListView(padding: const EdgeInsets.all(14), children: [
-      Row(children: [const Expanded(child: Text('المصروفات العامة', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold))), FilledButton.icon(onPressed: add, icon: const Icon(Icons.add), label: const Text('إضافة مصروف'))]),
+    future: ClinicDatabase.instance.listExpenseCategories(), builder: (c, s) => ListView(padding: const EdgeInsets.all(14), children: [
+      Row(children: [const Expanded(child: Text('المصروفات المحفوظة', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold))), FilledButton.icon(onPressed: () => edit(), icon: const Icon(Icons.add), label: const Text('إضافة'))]),
+      const SizedBox(height: 8),
+      const Text('أضف اسم المصروف وتكلفته هنا. عند تسجيل مصروف من الصفحة الرئيسية ستظهر هذه القائمة وتُعبّأ التكلفة تلقائياً مع إمكانية تعديلها.', style: TextStyle(color: muted)),
       const SizedBox(height: 12),
-      ...(s.data ?? []).map((x) => Card(color: card, child: ListTile(title: Text('${x['title']}'), subtitle: Text('${DateFormat('yyyy-MM-dd HH:mm').format(DateTime.parse('${x['spent_at']}'))}\n${x['note']}'), isThreeLine: true, trailing: Text('${x['amount']}'))))
+      ...(s.data ?? []).map((x) => Card(color: card, child: ListTile(title: Text('${x['name']}'), subtitle: Text('التكلفة: ${x['default_amount'] ?? 0}'), trailing: Wrap(children: [
+        IconButton(onPressed: () => edit(x), icon: const Icon(Icons.edit, color: gold)),
+        IconButton(onPressed: () async { await ClinicDatabase.instance.deleteExpenseCategory(x['id'] as int); if (mounted) setState(() {}); }, icon: const Icon(Icons.delete, color: Colors.red)),
+      ]))))
     ]));
 }
 

@@ -42,7 +42,7 @@ class ClinicDatabase {
     _databasePath = dbPath;
     _db = await openDatabase(
       dbPath,
-      version: 6,
+      version: 7,
       onCreate: (db, version) async {
         await _createSchema(db);
         await _seedUsers(db);
@@ -56,6 +56,7 @@ class ClinicDatabase {
         if (oldVersion < 4) { await _createV4(db); }
         if (oldVersion < 5) { await _createV5(db); }
         if (oldVersion < 6) { await _createV6(db); }
+        if (oldVersion < 7) { await _createV7(db); }
       },
     );
     await _migrateDemoCredentials();
@@ -79,7 +80,7 @@ class ClinicDatabase {
     if (await oldFile.exists()) {
       await oldFile.copy(targetPath);
     } else {
-      final fresh = await openDatabase(targetPath, version: 6,
+      final fresh = await openDatabase(targetPath, version: 7,
         onCreate: (d, v) async { await _createSchema(d); await _seedUsers(d); await _createV5(d); });
       await fresh.close();
     }
@@ -130,6 +131,10 @@ class ClinicDatabase {
     for (final name in ['إيجار', 'رواتب', 'كهرباء وماء', 'مستلزمات طبية', 'صيانة', 'أخرى']) {
       await db.insert('expense_categories', {'name': name, 'created_at': DateTime.now().toIso8601String()}, conflictAlgorithm: ConflictAlgorithm.ignore);
     }
+  }
+
+  Future<void> _createV7(DatabaseExecutor db) async {
+    await db.execute('ALTER TABLE expense_categories ADD COLUMN default_amount REAL NOT NULL DEFAULT 0');
   }
 
   // Update only untouched demo accounts from earlier app versions.
@@ -183,6 +188,7 @@ class ClinicDatabase {
     await _createV4(db);
     await _createV5(db);
     await _createV6(db);
+    await _createV7(db);
   }
 
   Future<void> _createV4(DatabaseExecutor db) async {
@@ -508,7 +514,9 @@ class ClinicDatabase {
   Future<void> updateMedicalCondition(int id, String name, String description, double price) async => db.update('medical_conditions', {'name': name.trim(), 'description': description.trim(), 'price': price}, where: 'id = ?', whereArgs: [id]);
   Future<int> deleteMedicalCondition(int id) => db.delete('medical_conditions', where: 'id = ?', whereArgs: [id]);
   Future<List<Map<String, Object?>>> listExpenseCategories() => db.query('expense_categories', orderBy: 'name COLLATE NOCASE');
-  Future<int> addExpenseCategory(String name) => db.insert('expense_categories', {'name': name.trim(), 'created_at': DateTime.now().toIso8601String()});
+  Future<int> addExpenseCategory(String name, double amount) => db.insert('expense_categories', {'name': name.trim(), 'default_amount': amount, 'created_at': DateTime.now().toIso8601String()});
+  Future<void> updateExpenseCategory(int id, String name, double amount) async => db.update('expense_categories', {'name': name.trim(), 'default_amount': amount}, where: 'id = ?', whereArgs: [id]);
+  Future<int> deleteExpenseCategory(int id) => db.delete('expense_categories', where: 'id = ?', whereArgs: [id]);
   Future<List<Map<String, Object?>>> invoiceItems(int invoiceId) => db.query('invoice_items', where: 'invoice_id = ?', whereArgs: [invoiceId]);
 
   Future<List<Map<String, Object?>>> financeInvoices() async => db.rawQuery('''
