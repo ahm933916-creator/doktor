@@ -24,6 +24,33 @@ Color get card => clinicDarkMode.value ? const Color(0xFF203D50) : Colors.white;
 const purple = Color(0xFFA238C2), gold = Color(0xFFE5C34F);
 const muted = Color(0xFF9AAAB5);
 
+
+Future<Map<String, Object?>?> showSearchablePicker(BuildContext context, String title, List<Map<String, Object?>> values, String Function(Map<String, Object?>) label) async {
+  final search = TextEditingController();
+  final result = await showDialog<Map<String, Object?>>(context: context, builder: (dialogContext) {
+    return StatefulBuilder(builder: (context, setDialogState) {
+      final q = search.text.trim().toLowerCase();
+      final filtered = values.where((item) => label(item).toLowerCase().contains(q)).toList();
+      return Directionality(textDirection: ui.TextDirection.rtl, child: AlertDialog(
+        backgroundColor: card, title: Text(title), content: SizedBox(width: 430, height: 430, child: Column(children: [
+          TextField(controller: search, autofocus: true, onChanged: (_) => setDialogState(() {}), decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'اكتب حرفاً أو كلمة للبحث')),
+          const SizedBox(height: 8), Expanded(child: filtered.isEmpty ? const Center(child: Text('لا توجد نتائج')) : ListView.builder(itemCount: filtered.length, itemBuilder: (_, i) => ListTile(title: Text(label(filtered[i])), onTap: () => Navigator.pop(dialogContext, filtered[i])))),
+        ])), actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('إلغاء'))],
+      ));
+    });
+  });
+  search.dispose();
+  return result;
+}
+
+Future<DateTime?> chooseDateTime(BuildContext context, DateTime initial) async {
+  final date = await showDatePicker(context: context, initialDate: initial, firstDate: DateTime(2000), lastDate: DateTime.now().add(const Duration(days: 1460)));
+  if (date == null || !context.mounted) return null;
+  final time = await showTimePicker(context: context, initialTime: TimeOfDay.fromDateTime(initial));
+  if (time == null) return null;
+  return DateTime(date.year, date.month, date.day, time.hour, time.minute);
+}
+
 class ClinicApp extends StatelessWidget {
   const ClinicApp({super.key});
   @override
@@ -112,6 +139,8 @@ class _ClinicHomePageState extends State<ClinicHomePage> {
       PatientsPage(onChanged: changed, userName: '${widget.user['display_name']}'),
       AppointmentsPage(onChanged: changed),
       FinancePage(),
+      MedicalConditionsPage(),
+      ExpensesPage(),
       SettingsPage(isAdmin: role == 'مدير / طبيب'),
     ];
     return Directionality(textDirection: ui.TextDirection.rtl, child: Scaffold(
@@ -126,7 +155,9 @@ class _ClinicHomePageState extends State<ClinicHomePage> {
           NavigationDestination(icon: Icon(Icons.dashboard), label: 'الرئيسية'),
           NavigationDestination(icon: Icon(Icons.people), label: 'المرضى'),
           NavigationDestination(icon: Icon(Icons.calendar_month), label: 'المواعيد'),
-          NavigationDestination(icon: Icon(Icons.receipt_long), label: 'الحسابات'),
+          NavigationDestination(icon: Icon(Icons.receipt_long), label: 'الفواتير'),
+          NavigationDestination(icon: Icon(Icons.medical_information), label: 'الحالات'),
+          NavigationDestination(icon: Icon(Icons.money_off), label: 'المصروفات'),
           NavigationDestination(icon: Icon(Icons.settings), label: 'الإعدادات'),
         ]),
     ));
@@ -156,6 +187,8 @@ class DashboardPage extends StatelessWidget {
           Wrap(spacing:10, children:[
             FilledButton.icon(style:FilledButton.styleFrom(backgroundColor:purple), onPressed:()=>onNavigate(2), icon:const Icon(Icons.add), label:const Text('حجز موعد')),
             OutlinedButton.icon(onPressed:()=>onNavigate(1), icon:const Icon(Icons.person_add), label:const Text('إضافة مريض')),
+            OutlinedButton.icon(onPressed:()=>onNavigate(3), icon:const Icon(Icons.receipt_long), label:const Text('فاتورة جديدة')),
+            OutlinedButton.icon(onPressed:()=>onNavigate(5), icon:const Icon(Icons.money_off), label:const Text('إضافة مصروف')),
           ])
         ]))),
         const SizedBox(height:14),
@@ -239,6 +272,17 @@ class _PatientRecordPageState extends State<PatientRecordPage>{
           FilledButton(onPressed:()=>Navigator.pop(ctx,c.text.trim().isNotEmpty),child:const Text('حفظ'))])));
     if(ok==true){await ClinicDatabase.instance.addMedicalNote(id,c.text.trim(),widget.author);setState(load);}c.dispose();
   }
+  Future<void> editPatient() async {
+    final n=TextEditingController(text:'${widget.patient['name']}'), phone=TextEditingController(text:'${widget.patient['phone']}'), notes=TextEditingController(text:'${widget.patient['notes'] ?? ''}');
+    final key=GlobalKey<FormState>();
+    final ok=await showDialog<bool>(context:context,builder:(c)=>Directionality(textDirection:ui.TextDirection.rtl,child:AlertDialog(backgroundColor:card,title:const Text('تعديل بيانات المريض'),content:Form(key:key,child:Column(mainAxisSize:MainAxisSize.min,children:[TextFormField(controller:n,decoration:const InputDecoration(labelText:'اسم المريض'),validator:(v)=>v==null||v.trim().isEmpty?'مطلوب':null),TextFormField(controller:phone,decoration:const InputDecoration(labelText:'الهاتف'),validator:(v)=>v==null||v.trim().isEmpty?'مطلوب':null),TextField(controller:notes,decoration:const InputDecoration(labelText:'ملاحظات'),maxLines:3)])),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('إلغاء')),FilledButton(onPressed:(){if(key.currentState!.validate())Navigator.pop(c,true);},child:const Text('حفظ'))])));
+    if(ok==true){try{await ClinicDatabase.instance.updatePatient(id,n.text,phone.text,notes.text);widget.patient['name']=n.text.trim();widget.patient['phone']=phone.text.trim();widget.patient['notes']=notes.text.trim();if(mounted)setState((){});}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('$e')));}}
+    n.dispose();phone.dispose();notes.dispose();
+  }
+  Future<void> deletePatientRecord() async {
+    final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(backgroundColor:card,title:const Text('حذف المريض'),content:const Text('سيتم حذف المريض وكل مواعيده وفواتيره ودفعاته وصوره. هل أنت متأكد؟'),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('إلغاء')),FilledButton(onPressed:()=>Navigator.pop(c,true),style:FilledButton.styleFrom(backgroundColor:Colors.red),child:const Text('حذف'))]));
+    if(ok==true){await ClinicDatabase.instance.deletePatient(id);if(mounted)Navigator.pop(context,true);}
+  }
   Future<void> attachFile() async{
     final result=await FilePicker.platform.pickFiles(type:FileType.image,withData:false);
     if(result==null||result.files.single.path==null)return;
@@ -260,7 +304,8 @@ class _PatientRecordPageState extends State<PatientRecordPage>{
     appBar:AppBar(title:Text('${widget.patient['name']}')),
     body:ListView(padding:const EdgeInsets.all(14),children:[
       Card(color:card,child:ListTile(leading:const Icon(Icons.person,color:gold),title:Text('${widget.patient['name']}'),
-        subtitle:Text('الهاتف: ${widget.patient['phone']}\nرقم الملف: $id\nتاريخ التسجيل: ${fmt(widget.patient['created_at'])}'))),
+        subtitle:Text('الهاتف: ${widget.patient['phone']}\nرقم الملف: $id\nتاريخ التسجيل: ${fmt(widget.patient['created_at'])}'),
+        trailing:Wrap(children:[IconButton(onPressed:editPatient,icon:const Icon(Icons.edit,color:gold)),IconButton(onPressed:deletePatientRecord,icon:const Icon(Icons.delete,color:Colors.red))]))),
       sectionTitle('الملاحظات الطبية',Icons.medical_information,action:FilledButton.icon(onPressed:addNote,icon:const Icon(Icons.add),label:const Text('إضافة'))),
       FutureBuilder<List<Map<String,Object?>>>(future:notes,builder:(ctx,s){
         final list=s.data??[];if(list.isEmpty)return const Text('لا توجد ملاحظات');
@@ -274,6 +319,7 @@ class _PatientRecordPageState extends State<PatientRecordPage>{
           return Card(color:card,child:ListTile(
             leading:file.existsSync()?ClipRRect(borderRadius:BorderRadius.circular(6),child:Image.file(file,width:54,height:54,fit:BoxFit.cover)):const Icon(Icons.image,color:gold),
             title:Text('${f['file_name']}'),subtitle:Text('تاريخ الإضافة: ${fmt(f['created_at'])}'),
+            trailing:IconButton(onPressed:()async{await ClinicDatabase.instance.deletePatientFile(f['id'] as int);if(file.existsSync())await file.delete();if(mounted)setState(load);},icon:const Icon(Icons.delete,color:Colors.red)),
             onTap:file.existsSync()?()=>showDialog(context:context,builder:(c)=>Dialog(child:InteractiveViewer(child:Image.file(file,fit:BoxFit.contain)))):null));
         }).toList());
       }),
@@ -281,7 +327,8 @@ class _PatientRecordPageState extends State<PatientRecordPage>{
       FutureBuilder<List<Map<String,Object?>>>(future:appointments,builder:(ctx,s){
         final list=s.data??[];if(list.isEmpty)return const Text('لا توجد مواعيد مسجلة');
         return Column(children:list.map((a)=>Card(color:card,child:ListTile(
-          title:Text(fmt(a['starts_at'])),subtitle:Text('${a['status']} • ${a['phone']}')))).toList());
+          title:Text(fmt(a['starts_at'])),subtitle:Text('${a['status']} • ${a['phone']}'),
+          trailing:PopupMenuButton<String>(onSelected:(v)async{if(v=='delete'){await ClinicDatabase.instance.deleteAppointment(a['id'] as int);if(mounted)setState(load);}},itemBuilder:(_)=>const [PopupMenuItem(value:'delete',child:Text('حذف الموعد'))])))).toList());
       }),
       sectionTitle('الفواتير والرصيد',Icons.receipt_long),
       FutureBuilder<List<Map<String,Object?>>>(future:invoices,builder:(ctx,s){
@@ -293,7 +340,8 @@ class _PatientRecordPageState extends State<PatientRecordPage>{
             'إجمالي الفواتير: ${total.toStringAsFixed(2)}   |   المدفوع: ${paid.toStringAsFixed(2)}   |   المتبقي: ${(total-paid).toStringAsFixed(2)}',
             style:const TextStyle(fontWeight:FontWeight.bold)))),
           ...list.map((x)=>Card(color:card,child:ListTile(title:Text('فاتورة #${x['id']} — ${x['description']}'),
-            subtitle:Text('${fmt(x['created_at'])}\nالإجمالي: ${x['total']} • المدفوع: ${x['paid']} • المتبقي: ${((x['total'] as num)-(x['paid'] as num)).toStringAsFixed(2)}'))))
+            subtitle:Text('${fmt(x['created_at'])}\nالإجمالي: ${x['total']} • المدفوع: ${x['paid']} • المتبقي: ${((x['total'] as num)-(x['paid'] as num)).toStringAsFixed(2)}'),
+            trailing:IconButton(onPressed:()async{await ClinicDatabase.instance.deleteInvoice(x['id'] as int);if(mounted)setState(load);},icon:const Icon(Icons.delete,color:Colors.red)))))
         ]);
       }),
       sectionTitle('سجل الدفعات',Icons.payments),
@@ -301,7 +349,8 @@ class _PatientRecordPageState extends State<PatientRecordPage>{
         final list=s.data??[];if(list.isEmpty)return const Text('لا توجد دفعات مسجلة');
         return Column(children:list.map((x)=>Card(color:card,child:ListTile(
           title:Text('دفعة ${x['amount']} — ${x['description']}'),
-          subtitle:Text('${fmt(x['paid_at'])} • ${x['method']} • ${x['note']}')))).toList());
+          subtitle:Text('${fmt(x['paid_at'])} • ${x['method']} • ${x['note']}'),
+          trailing:IconButton(onPressed:()async{await ClinicDatabase.instance.deletePayment(x['id'] as int);if(mounted)setState(load);},icon:const Icon(Icons.delete,color:Colors.red))))).toList());
       }),
     ]),
   ));
@@ -340,9 +389,7 @@ class _AppointmentsPageState extends State<AppointmentsPage>{
     final form=GlobalKey<FormState>();
     final ok=await showDialog<bool>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,sd)=>Directionality(textDirection:ui.TextDirection.rtl,
       child:AlertDialog(backgroundColor:card,title:const Text('تعديل الموعد'),content:Form(key:form,child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
-        DropdownButtonFormField<int?>(value:selectedPatient,decoration:const InputDecoration(labelText:'اختيار مريض مسجل'),
-          items:[const DropdownMenuItem<int?>(value:null,child:Text('مريض غير محدد')), ...patients.map((p)=>DropdownMenuItem<int?>(value:p['id'] as int,child:Text('${p['name']} — ${p['phone']}')))],
-          onChanged:(v){sd(()=>selectedPatient=v);if(v!=null){final p=patients.firstWhere((x)=>x['id']==v);name.text='${p['name']}';phone.text='${p['phone']}';}}),
+        ListTile(title:Text(selectedPatient == null ? 'اختيار مريض مسجل' : 'المريض المختار: ${name.text}'), trailing:const Icon(Icons.search), onTap:() async { final picked=await showSearchablePicker(ctx,'اختيار المريض',patients,(p)=>'${p['name']} — ${p['phone']}'); if(picked!=null){sd((){selectedPatient=picked['id'] as int; name.text='${picked['name']}'; phone.text='${picked['phone']}';});} }),
         TextFormField(controller:name,decoration:const InputDecoration(labelText:'اسم المريض'),validator:(v)=>v==null||v.trim().isEmpty?'أدخل الاسم':null),
         TextFormField(controller:phone,keyboardType:TextInputType.phone,decoration:const InputDecoration(labelText:'رقم الهاتف'),
           onChanged:(v)async{final p=await ClinicDatabase.instance.findPatientByPhone(v);if(p!=null)sd(()=>name.text='${p['name']}');},
@@ -368,9 +415,7 @@ class _AppointmentsPageState extends State<AppointmentsPage>{
     final ok=await showDialog<bool>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,sd)=>Directionality(textDirection:ui.TextDirection.rtl,
       child:AlertDialog(backgroundColor:card,title:Text('حجز موعد — ${DateFormat('HH:mm').format(slot)}'),
         content:Form(key:form,child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
-          DropdownButtonFormField<int?>(value:selectedPatient,decoration:const InputDecoration(labelText:'اختيار المريض من القائمة'),
-            items:[const DropdownMenuItem<int?>(value:null,child:Text('مريض جديد / إدخال الهاتف')), ...patients.map((p)=>DropdownMenuItem<int?>(value:p['id'] as int,child:Text('${p['name']} — ${p['phone']}')))],
-            onChanged:(v){sd(()=>selectedPatient=v);if(v!=null){final patient=patients.firstWhere((x)=>x['id']==v);name.text='${patient['name']}';phone.text='${patient['phone']}';}}),
+          ListTile(title:Text(selectedPatient == null ? 'اختيار المريض من القائمة' : 'المريض المختار: ${name.text}'), trailing:const Icon(Icons.search), onTap:() async { final picked=await showSearchablePicker(ctx,'اختيار المريض',patients,(p)=>'${p['name']} — ${p['phone']}'); if(picked!=null){sd((){selectedPatient=picked['id'] as int; name.text='${picked['name']}'; phone.text='${picked['phone']}';});} }),
           const SizedBox(height:8),
           TextFormField(controller:name,decoration:const InputDecoration(labelText:'اسم المريض'),validator:(v)=>v==null||v.trim().isEmpty?'أدخل الاسم':null),
           const SizedBox(height:8),
@@ -457,26 +502,31 @@ class FinancePage extends StatefulWidget {
 class _FinancePageState extends State<FinancePage> {
   Future<void> refresh() async { if(mounted)setState((){}); }
   Future<void> newInvoice() async {
-    final patients=await ClinicDatabase.instance.searchPatients('');
-    if(!mounted)return;
-    if(patients.isEmpty){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('أضف مريضاً أولاً')));return;}
-    int patientId=patients.first['id'] as int;
-    final desc=TextEditingController(), amount=TextEditingController();
-    final key=GlobalKey<FormState>();
-    final ok=await showDialog<bool>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,sd)=>Directionality(textDirection:ui.TextDirection.rtl,
-      child:AlertDialog(backgroundColor:card,title:const Text('فاتورة جديدة'),content:Form(key:key,child:Column(mainAxisSize:MainAxisSize.min,children:[
-        DropdownButtonFormField<int>(value:patientId,decoration:const InputDecoration(labelText:'المريض'),
-          items:patients.map((p)=>DropdownMenuItem(value:p['id'] as int,child:Text('${p['name']}'))).toList(),
-          onChanged:(v){if(v!=null)sd(()=>patientId=v);}),
-        const SizedBox(height:8),TextFormField(controller:desc,decoration:const InputDecoration(labelText:'تفاصيل العلاج'),
-          validator:(v)=>v==null||v.trim().isEmpty?'أدخل التفاصيل':null),
-        const SizedBox(height:8),TextFormField(controller:amount,keyboardType:const TextInputType.numberWithOptions(decimal:true),
-          decoration:const InputDecoration(labelText:'الإجمالي'),validator:(v)=>double.tryParse(v??'')==null?'أدخل مبلغاً صحيحاً':null),
-      ])),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('إلغاء')),
-        FilledButton(onPressed:(){if(key.currentState!.validate())Navigator.pop(ctx,true);},child:const Text('حفظ'))]))));
-    if(ok==true){await ClinicDatabase.instance.createInvoice(patientId,desc.text.trim(),double.parse(amount.text));
-      if(mounted){refresh();ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تم إنشاء الفاتورة')));}}
-    desc.dispose();amount.dispose();
+    final patients = await ClinicDatabase.instance.searchPatients('');
+    final conditions = await ClinicDatabase.instance.listMedicalConditions();
+    if (!mounted) return;
+    if (patients.isEmpty) { ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('أضف مريضاً أولاً'))); return; }
+    if (conditions.isEmpty) { ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('أضف حالة مرضية أولاً من صفحة الحالات'))); return; }
+    int patientId = patients.first['id'] as int;
+    final amount = TextEditingController(text: '0.00');
+    final selected = <Map<String,Object?>>[];
+    DateTime invoiceDate = DateTime.now();
+    final key = GlobalKey<FormState>();
+    final ok = await showDialog<bool>(context: context, builder: (ctx) => StatefulBuilder(builder: (ctx, sd) => Directionality(
+      textDirection: ui.TextDirection.rtl,
+      child: AlertDialog(backgroundColor: card, title: const Text('فاتورة جديدة'), content: Form(key: key, child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+        ListTile(title: Text('المريض: ${patients.firstWhere((x) => x['id'] == patientId)['name']}'), trailing: const Icon(Icons.search), onTap: () async {
+          final v = await showSearchablePicker(ctx, 'اختيار المريض', patients, (x) => '${x['name']} — ${x['phone']}'); if (v != null) sd(() => patientId = v['id'] as int);
+        }),
+        const Divider(),
+        ...selected.asMap().entries.map((entry) { final i=entry.key; final item=entry.value; return ListTile(title: Text('${item['condition_name']}'), subtitle: Text('السعر: ${item['price']}'), trailing: IconButton(icon: const Icon(Icons.remove_circle, color: Colors.red), onPressed: () { sd(() { selected.removeAt(i); amount.text = selected.fold<double>(0, (v, x) => v + (x['price'] as num).toDouble()).toStringAsFixed(2); }); })); }),
+        OutlinedButton.icon(onPressed: () async { final v = await showSearchablePicker(ctx, 'اختيار الحالة المرضية', conditions, (x) => '${x['name']} — ${x['price']}'); if (v != null) sd(() { selected.add({'condition_id': v['id'], 'condition_name': v['name'], 'price': v['price']}); amount.text = selected.fold<double>(0, (sum, x) => sum + (x['price'] as num).toDouble()).toStringAsFixed(2); }); }, icon: const Icon(Icons.add), label: const Text('إضافة حالة مرضية')),
+        TextFormField(controller: amount, readOnly: true, decoration: const InputDecoration(labelText: 'الإجمالي'), validator: (_) => selected.isEmpty ? 'اختر حالة مرضية واحدة على الأقل' : null),
+        ListTile(title: const Text('تاريخ ووقت الفاتورة'), subtitle: Text(DateFormat('yyyy-MM-dd HH:mm').format(invoiceDate)), onTap: () async { final d = await chooseDateTime(ctx, invoiceDate); if (d != null) sd(() => invoiceDate = d); }),
+      ]))), actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')), FilledButton(onPressed: () { if (key.currentState!.validate()) Navigator.pop(ctx, true); }, child: const Text('حفظ'))],
+    ))));
+    if (ok == true) { final description = selected.map((x) => '${x['condition_name']}').join('، '); await ClinicDatabase.instance.createInvoice(patientId, description, double.parse(amount.text), selected, invoiceDate); if (mounted) { refresh(); ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم إنشاء الفاتورة'))); } }
+    amount.dispose();
   }
   Future<void> newExpense() async {
     final title=TextEditingController(), amount=TextEditingController(), note=TextEditingController();
@@ -489,7 +539,7 @@ class _FinancePageState extends State<FinancePage> {
         const SizedBox(height:8),TextField(controller:note,decoration:const InputDecoration(labelText:'ملاحظات')),
       ])),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('إلغاء')),
         FilledButton(onPressed:(){if(key.currentState!.validate())Navigator.pop(ctx,true);},child:const Text('حفظ'))])));
-    if(ok==true){await ClinicDatabase.instance.addExpense(title.text.trim(),double.parse(amount.text),note.text.trim());refresh();}
+    if(ok==true){await ClinicDatabase.instance.addExpense(title.text.trim(),double.parse(amount.text),note.text.trim(),DateTime.now());refresh();}
     title.dispose();amount.dispose();note.dispose();
   }
   Future<void> addPayment(Map<String,Object?> invoice) async {
@@ -565,6 +615,87 @@ class _FinancePageState extends State<FinancePage> {
 }
 
 
+
+
+class MedicalConditionsPage extends StatefulWidget {
+  const MedicalConditionsPage({super.key});
+  @override State<MedicalConditionsPage> createState() => _MedicalConditionsPageState();
+}
+class _MedicalConditionsPageState extends State<MedicalConditionsPage> {
+  Future<List<Map<String,Object?>>> list() => ClinicDatabase.instance.listMedicalConditions();
+  Future<void> edit([Map<String,Object?>? item]) async {
+    final name = TextEditingController(text: '${item?['name'] ?? ''}');
+    final desc = TextEditingController(text: '${item?['description'] ?? ''}');
+    final price = TextEditingController(text: '${item?['price'] ?? ''}');
+    final key = GlobalKey<FormState>();
+    final ok = await showDialog<bool>(context: context, builder: (c) => Directionality(
+      textDirection: ui.TextDirection.rtl,
+      child: AlertDialog(backgroundColor: card, title: Text(item == null ? 'إضافة حالة مرضية' : 'تعديل حالة مرضية'),
+        content: Form(key: key, child: Column(mainAxisSize: MainAxisSize.min, children: [
+          TextFormField(controller: name, decoration: const InputDecoration(labelText: 'اسم الحالة'), validator: (v) => v == null || v.trim().isEmpty ? 'مطلوب' : null),
+          TextFormField(controller: desc, decoration: const InputDecoration(labelText: 'الوصف'), maxLines: 3),
+          TextFormField(controller: price, decoration: const InputDecoration(labelText: 'السعر'), keyboardType: const TextInputType.numberWithOptions(decimal: true), validator: (v) => double.tryParse(v ?? '') == null ? 'أدخل سعراً صحيحاً' : null),
+        ])),
+        actions: [TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('إلغاء')), FilledButton(onPressed: () { if (key.currentState!.validate()) Navigator.pop(c, true); }, child: const Text('حفظ'))],
+      ),
+    ));
+    if (ok == true) {
+      try {
+        if (item == null) await ClinicDatabase.instance.addMedicalCondition(name.text, desc.text, double.parse(price.text));
+        else await ClinicDatabase.instance.updateMedicalCondition(item['id'] as int, name.text, desc.text, double.parse(price.text));
+        if (mounted) setState(() {});
+      } catch (e) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e'))); }
+    }
+    name.dispose(); desc.dispose(); price.dispose();
+  }
+  @override Widget build(BuildContext context) => FutureBuilder<List<Map<String,Object?>>>(
+    future: list(), builder: (c, s) => ListView(padding: const EdgeInsets.all(14), children: [
+      Row(children: [const Expanded(child: Text('الحالات المرضية', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold))), FilledButton.icon(onPressed: () => edit(), icon: const Icon(Icons.add), label: const Text('إضافة'))]),
+      const SizedBox(height: 12),
+      ...(s.data ?? []).map((x) => Card(color: card, child: ListTile(title: Text('${x['name']}'), subtitle: Text('${x['description']}\nالسعر: ${x['price']}'), isThreeLine: true, trailing: Wrap(children: [
+        IconButton(onPressed: () => edit(x), icon: const Icon(Icons.edit, color: gold)),
+        IconButton(onPressed: () async { await ClinicDatabase.instance.deleteMedicalCondition(x['id'] as int); if (mounted) setState(() {}); }, icon: const Icon(Icons.delete, color: Colors.red)),
+      ]))))
+    ]));
+}
+
+class ExpensesPage extends StatefulWidget {
+  const ExpensesPage({super.key});
+  @override State<ExpensesPage> createState() => _ExpensesPageState();
+}
+class _ExpensesPageState extends State<ExpensesPage> {
+  Future<void> add() async {
+    final categories = await ClinicDatabase.instance.listExpenseCategories();
+    if (!mounted) return;
+    Map<String,Object?>? selected = categories.isEmpty ? null : categories.first;
+    final amount = TextEditingController(), note = TextEditingController();
+    DateTime spentAt = DateTime.now();
+    final key = GlobalKey<FormState>();
+    final ok = await showDialog<bool>(context: context, builder: (c) => StatefulBuilder(builder: (c, sd) => Directionality(
+      textDirection: ui.TextDirection.rtl,
+      child: AlertDialog(backgroundColor: card, title: const Text('إضافة مصروف عام'),
+        content: Form(key: key, child: Column(mainAxisSize: MainAxisSize.min, children: [
+          ListTile(title: Text(selected == null ? 'اختر نوع المصروف' : 'نوع المصروف: ${selected!['name']}'), trailing: const Icon(Icons.search), onTap: () async {
+            final v = await showSearchablePicker(c, 'نوع المصروف', categories, (x) => '${x['name']}');
+            if (v != null) sd(() => selected = v);
+          }),
+          TextFormField(controller: amount, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'التكلفة'), validator: (v) => double.tryParse(v ?? '') == null ? 'أدخل تكلفة صحيحة' : null),
+          TextField(controller: note, decoration: const InputDecoration(labelText: 'ملاحظات')),
+          ListTile(title: const Text('التاريخ والوقت'), subtitle: Text(DateFormat('yyyy-MM-dd HH:mm').format(spentAt)), onTap: () async { final d = await chooseDateTime(c, spentAt); if (d != null) sd(() => spentAt = d); }),
+        ])),
+        actions: [TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('إلغاء')), FilledButton(onPressed: () { if (selected != null && key.currentState!.validate()) Navigator.pop(c, true); }, child: const Text('حفظ'))],
+      ),
+    )));
+    if (ok == true) { await ClinicDatabase.instance.addExpense('${selected!['name']}', double.parse(amount.text), note.text, spentAt); if (mounted) setState(() {}); }
+    amount.dispose(); note.dispose();
+  }
+  @override Widget build(BuildContext context) => FutureBuilder<List<Map<String,Object?>>>(
+    future: ClinicDatabase.instance.financeExpenses(), builder: (c, s) => ListView(padding: const EdgeInsets.all(14), children: [
+      Row(children: [const Expanded(child: Text('المصروفات العامة', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold))), FilledButton.icon(onPressed: add, icon: const Icon(Icons.add), label: const Text('إضافة مصروف'))]),
+      const SizedBox(height: 12),
+      ...(s.data ?? []).map((x) => Card(color: card, child: ListTile(title: Text('${x['title']}'), subtitle: Text('${DateFormat('yyyy-MM-dd HH:mm').format(DateTime.parse('${x['spent_at']}'))}\n${x['note']}'), isThreeLine: true, trailing: Text('${x['amount']}'))))
+    ]));
+}
 
 class SettingsPage extends StatefulWidget {
   final bool isAdmin;
