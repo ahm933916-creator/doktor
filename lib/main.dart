@@ -2286,6 +2286,65 @@ class _FinancePageState extends State<FinancePage> {
     note.dispose();
   }
 
+  Future<void> editInvoice(Map<String, Object?> item) async {
+    final description = TextEditingController(text: '${item['description']}');
+    final total = TextEditingController(text: '${item['total']}');
+    DateTime when = DateTime.parse('${item['created_at']}');
+    final key = GlobalKey<FormState>();
+    final ok = await showDialog<bool>(
+        context: context,
+        builder: (c) => StatefulBuilder(
+            builder: (c, sd) => AlertDialog(
+                  backgroundColor: card,
+                  title: const Text('تعديل الفاتورة'),
+                  content: Form(
+                      key: key,
+                      child: Column(mainAxisSize: MainAxisSize.min, children: [
+                        TextFormField(
+                            controller: description,
+                            decoration:
+                                const InputDecoration(labelText: 'التفاصيل'),
+                            validator: (v) =>
+                                v == null || v.trim().isEmpty ? 'مطلوب' : null),
+                        TextFormField(
+                            controller: total,
+                            keyboardType: const TextInputType.numberWithOptions(
+                                decimal: true),
+                            decoration:
+                                const InputDecoration(labelText: 'الإجمالي'),
+                            validator: (v) => double.tryParse(v ?? '') == null
+                                ? 'مبلغ غير صحيح'
+                                : null),
+                        ListTile(
+                            title: const Text('التاريخ والوقت'),
+                            subtitle: Text(
+                                DateFormat('yyyy-MM-dd HH:mm').format(when)),
+                            onTap: () async {
+                              final d = await chooseDateTime(c, when);
+                              if (d != null) sd(() => when = d);
+                            }),
+                      ])),
+                  actions: [
+                    TextButton(
+                        onPressed: () => Navigator.pop(c, false),
+                        child: const Text('إلغاء')),
+                    FilledButton(
+                        onPressed: () {
+                          if (key.currentState!.validate())
+                            Navigator.pop(c, true);
+                        },
+                        child: const Text('حفظ'))
+                  ],
+                )));
+    if (ok == true) {
+      await ClinicDatabase.instance.updateInvoice(
+          item['id'] as int, description.text, double.parse(total.text), when);
+      refresh();
+    }
+    description.dispose();
+    total.dispose();
+  }
+
   Future<void> editExpense(Map<String, Object?> item) async {
     final title = TextEditingController(text: '${item['title']}');
     final amount = TextEditingController(text: '${item['amount']}');
