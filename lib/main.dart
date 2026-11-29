@@ -283,6 +283,38 @@ class _PatientRecordPageState extends State<PatientRecordPage>{
     final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(backgroundColor:card,title:const Text('حذف المريض'),content:const Text('سيتم حذف المريض وكل مواعيده وفواتيره ودفعاته وصوره. هل أنت متأكد؟'),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('إلغاء')),FilledButton(onPressed:()=>Navigator.pop(c,true),style:FilledButton.styleFrom(backgroundColor:Colors.red),child:const Text('حذف'))]));
     if(ok==true){await ClinicDatabase.instance.deletePatient(id);if(mounted)Navigator.pop(context,true);}
   }
+  Future<void> addAppointmentForPatient() async {
+    DateTime when=DateTime.now().add(const Duration(hours: 1));
+    final ok=await showDialog<bool>(context:context,builder:(c)=>StatefulBuilder(builder:(c,sd)=>Directionality(textDirection:ui.TextDirection.rtl,child:AlertDialog(backgroundColor:card,title:const Text('إضافة موعد للمريض'),content:ListTile(title:const Text('التاريخ والوقت'),subtitle:Text(DateFormat('yyyy-MM-dd HH:mm').format(when)),onTap:()async{final d=await chooseDateTime(c,when);if(d!=null)sd(()=>when=d);}),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('إلغاء')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('حفظ'))]))));
+    if(ok==true){try{await ClinicDatabase.instance.createAppointment('${widget.patient['name']}','${widget.patient['phone']}',when);if(mounted)setState(load);}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('$e')));}}
+  }
+  Future<void> editAppointmentForPatient(Map<String,Object?> item) async {
+    DateTime when=DateTime.parse('${item['starts_at']}');
+    final ok=await showDialog<bool>(context:context,builder:(c)=>StatefulBuilder(builder:(c,sd)=>Directionality(textDirection:ui.TextDirection.rtl,child:AlertDialog(backgroundColor:card,title:const Text('تعديل الموعد'),content:ListTile(title:const Text('التاريخ والوقت'),subtitle:Text(DateFormat('yyyy-MM-dd HH:mm').format(when)),onTap:()async{final d=await chooseDateTime(c,when);if(d!=null)sd(()=>when=d);}),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('إلغاء')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('حفظ'))]))));
+    if(ok==true){try{await ClinicDatabase.instance.updateAppointment(item['id'] as int,'${widget.patient['name']}','${widget.patient['phone']}',when);if(mounted)setState(load);}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('$e')));}}
+  }
+  Future<void> addInvoiceForPatient() async {
+    final conditions=await ClinicDatabase.instance.listMedicalConditions();if(!mounted)return;if(conditions.isEmpty){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('أضف حالة مرضية أولاً')));return;}
+    final selected=<Map<String,Object?>>[];DateTime created=DateTime.now();final total=TextEditingController(text:'0.00');final key=GlobalKey<FormState>();
+    final ok=await showDialog<bool>(context:context,builder:(c)=>StatefulBuilder(builder:(c,sd)=>Directionality(textDirection:ui.TextDirection.rtl,child:AlertDialog(backgroundColor:card,title:const Text('إضافة فاتورة للمريض'),content:Form(key:key,child:Column(mainAxisSize:MainAxisSize.min,children:[...selected.asMap().entries.map((e)=>ListTile(title:Text('${e.value['condition_name']}'),subtitle:Text('${e.value['price']}'),trailing:IconButton(onPressed:(){sd((){selected.removeAt(e.key);total.text=selected.fold<double>(0,(v,x)=>v+(x['price'] as num).toDouble()).toStringAsFixed(2);});},icon:const Icon(Icons.remove_circle,color:Colors.red)))),OutlinedButton.icon(onPressed:()async{final v=await showSearchablePicker(c,'اختيار الحالة',conditions,(x)=>'${x['name']} — ${x['price']}');if(v!=null)sd((){selected.add({'condition_id':v['id'],'condition_name':v['name'],'price':v['price']});total.text=selected.fold<double>(0,(v,x)=>v+(x['price'] as num).toDouble()).toStringAsFixed(2);});},icon:const Icon(Icons.add),label:const Text('إضافة حالة')),TextFormField(controller:total,readOnly:true,decoration:const InputDecoration(labelText:'الإجمالي'),validator:(_)=>selected.isEmpty?'اختر حالة':null),ListTile(title:const Text('التاريخ والوقت'),subtitle:Text(DateFormat('yyyy-MM-dd HH:mm').format(created)),onTap:()async{final d=await chooseDateTime(c,created);if(d!=null)sd(()=>created=d);})])),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('إلغاء')),FilledButton(onPressed:(){if(key.currentState!.validate())Navigator.pop(c,true);},child:const Text('حفظ'))]))));
+    if(ok==true){await ClinicDatabase.instance.createInvoice(id,selected.map((x)=>'${x['condition_name']}').join('، '),double.parse(total.text),selected,created);if(mounted)setState(load);}total.dispose();
+  }
+  Future<void> editInvoiceForPatient(Map<String,Object?> item) async {
+    final desc=TextEditingController(text:'${item['description']}'),total=TextEditingController(text:'${item['total']}');DateTime created=DateTime.parse('${item['created_at']}');final key=GlobalKey<FormState>();
+    final ok=await showDialog<bool>(context:context,builder:(c)=>StatefulBuilder(builder:(c,sd)=>Directionality(textDirection:ui.TextDirection.rtl,child:AlertDialog(backgroundColor:card,title:const Text('تعديل الفاتورة'),content:Form(key:key,child:Column(mainAxisSize:MainAxisSize.min,children:[TextFormField(controller:desc,decoration:const InputDecoration(labelText:'الحالات / التفاصيل'),validator:(v)=>v==null||v.trim().isEmpty?'مطلوب':null),TextFormField(controller:total,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:const InputDecoration(labelText:'الإجمالي'),validator:(v)=>double.tryParse(v??'')==null?'مبلغ غير صحيح':null),ListTile(title:const Text('التاريخ والوقت'),subtitle:Text(DateFormat('yyyy-MM-dd HH:mm').format(created)),onTap:()async{final d=await chooseDateTime(c,created);if(d!=null)sd(()=>created=d);})])),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('إلغاء')),FilledButton(onPressed:(){if(key.currentState!.validate())Navigator.pop(c,true);},child:const Text('حفظ'))]))));
+    if(ok==true){await ClinicDatabase.instance.updateInvoice(item['id'] as int,desc.text,double.parse(total.text),created);if(mounted)setState(load);}desc.dispose();total.dispose();
+  }
+  Future<void> addPaymentForPatient() async {
+    final inv=await ClinicDatabase.instance.patientInvoices(id);if(!mounted)return;if(inv.isEmpty){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('أضف فاتورة أولاً')));return;}
+    int invoiceId=inv.first['id'] as int;final amount=TextEditingController();final note=TextEditingController();DateTime paid=DateTime.now();final key=GlobalKey<FormState>();
+    final ok=await showDialog<bool>(context:context,builder:(c)=>StatefulBuilder(builder:(c,sd)=>Directionality(textDirection:ui.TextDirection.rtl,child:AlertDialog(backgroundColor:card,title:const Text('إضافة دفعة'),content:Form(key:key,child:Column(mainAxisSize:MainAxisSize.min,children:[DropdownButtonFormField<int>(value:invoiceId,decoration:const InputDecoration(labelText:'الفاتورة'),items:inv.map((x)=>DropdownMenuItem(value:x['id'] as int,child:Text('فاتورة #${x['id']} — ${x['total']}'))).toList(),onChanged:(v){if(v!=null)sd(()=>invoiceId=v);}),TextFormField(controller:amount,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:const InputDecoration(labelText:'المبلغ'),validator:(v)=>double.tryParse(v??'')==null?'مبلغ غير صحيح':null),TextField(controller:note,decoration:const InputDecoration(labelText:'ملاحظات')),ListTile(title:const Text('التاريخ والوقت'),subtitle:Text(DateFormat('yyyy-MM-dd HH:mm').format(paid)),onTap:()async{final d=await chooseDateTime(c,paid);if(d!=null)sd(()=>paid=d);})])),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('إلغاء')),FilledButton(onPressed:(){if(key.currentState!.validate())Navigator.pop(c,true);},child:const Text('حفظ'))]))));
+    if(ok==true){await ClinicDatabase.instance.addPayment(invoiceId,double.parse(amount.text),'نقدي',note.text,paid);if(mounted)setState(load);}amount.dispose();note.dispose();
+  }
+  Future<void> editPaymentForPatient(Map<String,Object?> item) async {
+    final amount=TextEditingController(text:'${item['amount']}'),note=TextEditingController(text:'${item['note']}');DateTime paid=DateTime.parse('${item['paid_at']}');final key=GlobalKey<FormState>();
+    final ok=await showDialog<bool>(context:context,builder:(c)=>StatefulBuilder(builder:(c,sd)=>Directionality(textDirection:ui.TextDirection.rtl,child:AlertDialog(backgroundColor:card,title:const Text('تعديل الدفعة'),content:Form(key:key,child:Column(mainAxisSize:MainAxisSize.min,children:[TextFormField(controller:amount,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:const InputDecoration(labelText:'المبلغ'),validator:(v)=>double.tryParse(v??'')==null?'مبلغ غير صحيح':null),TextField(controller:note,decoration:const InputDecoration(labelText:'ملاحظات')),ListTile(title:const Text('التاريخ والوقت'),subtitle:Text(DateFormat('yyyy-MM-dd HH:mm').format(paid)),onTap:()async{final d=await chooseDateTime(c,paid);if(d!=null)sd(()=>paid=d);})])),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('إلغاء')),FilledButton(onPressed:(){if(key.currentState!.validate())Navigator.pop(c,true);},child:const Text('حفظ'))]))));
+    if(ok==true){await ClinicDatabase.instance.updatePayment(item['id'] as int,double.parse(amount.text),'${item['method']}',note.text,paid);if(mounted)setState(load);}amount.dispose();note.dispose();
+  }
   Future<void> attachFile() async{
     final result=await FilePicker.platform.pickFiles(type:FileType.image,withData:false);
     if(result==null||result.files.single.path==null)return;
@@ -323,35 +355,71 @@ class _PatientRecordPageState extends State<PatientRecordPage>{
             onTap:file.existsSync()?()=>showDialog(context:context,builder:(c)=>Dialog(child:InteractiveViewer(child:Image.file(file,fit:BoxFit.contain)))):null));
         }).toList());
       }),
-      sectionTitle('المواعيد',Icons.calendar_month),
-      FutureBuilder<List<Map<String,Object?>>>(future:appointments,builder:(ctx,s){
-        final list=s.data??[];if(list.isEmpty)return const Text('لا توجد مواعيد مسجلة');
-        return Column(children:list.map((a)=>Card(color:card,child:ListTile(
-          title:Text(fmt(a['starts_at'])),subtitle:Text('${a['status']} • ${a['phone']}'),
-          trailing:PopupMenuButton<String>(onSelected:(v)async{if(v=='delete'){await ClinicDatabase.instance.deleteAppointment(a['id'] as int);if(mounted)setState(load);}},itemBuilder:(_)=>const [PopupMenuItem(value:'delete',child:Text('حذف الموعد'))])))).toList());
-      }),
-      sectionTitle('الفواتير والرصيد',Icons.receipt_long),
-      FutureBuilder<List<Map<String,Object?>>>(future:invoices,builder:(ctx,s){
-        final list=s.data??[];if(list.isEmpty)return const Text('لا توجد فواتير');
-        final total=list.fold<double>(0,(v,x)=>v+(x['total'] as num).toDouble());
-        final paid=list.fold<double>(0,(v,x)=>v+(x['paid'] as num).toDouble());
-        return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-          Card(color:card,child:Padding(padding:const EdgeInsets.all(12),child:Text(
-            'إجمالي الفواتير: ${total.toStringAsFixed(2)}   |   المدفوع: ${paid.toStringAsFixed(2)}   |   المتبقي: ${(total-paid).toStringAsFixed(2)}',
-            style:const TextStyle(fontWeight:FontWeight.bold)))),
-          ...list.map((x)=>Card(color:card,child:ListTile(title:Text('فاتورة #${x['id']} — ${x['description']}'),
-            subtitle:Text('${fmt(x['created_at'])}\nالإجمالي: ${x['total']} • المدفوع: ${x['paid']} • المتبقي: ${((x['total'] as num)-(x['paid'] as num)).toStringAsFixed(2)}'),
-            trailing:IconButton(onPressed:()async{await ClinicDatabase.instance.deleteInvoice(x['id'] as int);if(mounted)setState(load);},icon:const Icon(Icons.delete,color:Colors.red)))))
-        ]);
-      }),
-      sectionTitle('سجل الدفعات',Icons.payments),
-      FutureBuilder<List<Map<String,Object?>>>(future:payments,builder:(ctx,s){
-        final list=s.data??[];if(list.isEmpty)return const Text('لا توجد دفعات مسجلة');
-        return Column(children:list.map((x)=>Card(color:card,child:ListTile(
-          title:Text('دفعة ${x['amount']} — ${x['description']}'),
-          subtitle:Text('${fmt(x['paid_at'])} • ${x['method']} • ${x['note']}'),
-          trailing:IconButton(onPressed:()async{await ClinicDatabase.instance.deletePayment(x['id'] as int);if(mounted)setState(load);},icon:const Icon(Icons.delete,color:Colors.red))))).toList());
-      }),
+      sectionTitle('المواعيد', Icons.calendar_month, action: FilledButton.icon(onPressed: addAppointmentForPatient, icon: const Icon(Icons.add), label: const Text('إضافة'))),
+      FutureBuilder<List<Map<String,Object?>>>(
+        future: appointments,
+        builder: (ctx, snap) {
+          final list = snap.data ?? <Map<String,Object?>>[];
+          if (list.isEmpty) return const Text('لا توجد مواعيد مسجلة');
+          return Column(children: list.map<Widget>((a) {
+            return Card(color: card, child: ListTile(
+              title: Text(fmt(a['starts_at'])),
+              subtitle: Text('${a['status']} • ${a['phone']}'),
+              trailing: PopupMenuButton<String>(
+                onSelected: (value) async {
+                  if (value == 'edit') await editAppointmentForPatient(a);
+                  if (value == 'delete') { await ClinicDatabase.instance.deleteAppointment(a['id'] as int); if (mounted) setState(load); }
+                },
+                itemBuilder: (_) => const [PopupMenuItem(value: 'edit', child: Text('تعديل الموعد')), PopupMenuItem(value: 'delete', child: Text('حذف الموعد'))],
+              ),
+            ));
+          }).toList());
+        },
+      ),
+      sectionTitle('الفواتير والرصيد', Icons.receipt_long, action: FilledButton.icon(onPressed: addInvoiceForPatient, icon: const Icon(Icons.add), label: const Text('إضافة'))),
+      FutureBuilder<List<Map<String,Object?>>>(
+        future: invoices,
+        builder: (ctx, snap) {
+          final list = snap.data ?? <Map<String,Object?>>[];
+          if (list.isEmpty) return const Text('لا توجد فواتير');
+          final total = list.fold<double>(0, (sum, x) => sum + (x['total'] as num).toDouble());
+          final paid = list.fold<double>(0, (sum, x) => sum + (x['paid'] as num).toDouble());
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Card(color: card, child: Padding(padding: const EdgeInsets.all(12), child: Text('إجمالي الفواتير: ${total.toStringAsFixed(2)} | المدفوع: ${paid.toStringAsFixed(2)} | المتبقي: ${(total - paid).toStringAsFixed(2)}', style: const TextStyle(fontWeight: FontWeight.bold)))),
+            ...list.map<Widget>((x) => Card(color: card, child: ListTile(
+              title: Text('فاتورة #${x['id']} — ${x['description']}'),
+              subtitle: Text('${fmt(x['created_at'])}\nالإجمالي: ${x['total']} • المدفوع: ${x['paid']} • المتبقي: ${((x['total'] as num) - (x['paid'] as num)).toStringAsFixed(2)}'),
+              isThreeLine: true,
+              trailing: PopupMenuButton<String>(
+                onSelected: (value) async {
+                  if (value == 'edit') await editInvoiceForPatient(x);
+                  if (value == 'delete') { await ClinicDatabase.instance.deleteInvoice(x['id'] as int); if (mounted) setState(load); }
+                },
+                itemBuilder: (_) => const [PopupMenuItem(value: 'edit', child: Text('تعديل الفاتورة')), PopupMenuItem(value: 'delete', child: Text('حذف الفاتورة'))],
+              ),
+            ))),
+          ]);
+        },
+      ),
+      sectionTitle('سجل الدفعات', Icons.payments, action: FilledButton.icon(onPressed: addPaymentForPatient, icon: const Icon(Icons.add), label: const Text('إضافة'))),
+      FutureBuilder<List<Map<String,Object?>>>(
+        future: payments,
+        builder: (ctx, snap) {
+          final list = snap.data ?? <Map<String,Object?>>[];
+          if (list.isEmpty) return const Text('لا توجد دفعات مسجلة');
+          return Column(children: list.map<Widget>((x) => Card(color: card, child: ListTile(
+            title: Text('دفعة ${x['amount']} — ${x['description']}'),
+            subtitle: Text('${fmt(x['paid_at'])} • ${x['method']} • ${x['note']}'),
+            trailing: PopupMenuButton<String>(
+              onSelected: (value) async {
+                if (value == 'edit') await editPaymentForPatient(x);
+                if (value == 'delete') { await ClinicDatabase.instance.deletePayment(x['id'] as int); if (mounted) setState(load); }
+              },
+              itemBuilder: (_) => const [PopupMenuItem(value: 'edit', child: Text('تعديل الدفعة')), PopupMenuItem(value: 'delete', child: Text('حذف الدفعة'))],
+            ),
+          ))).toList());
+        },
+      ),
     ]),
   ));
 }

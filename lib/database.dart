@@ -488,9 +488,17 @@ class ClinicDatabase {
     });
   }
 
-  Future<int> addPayment(int invoiceId, double amount, String method, String note) =>
+  Future<void> updateInvoice(int id, String description, double total, DateTime createdAt) async {
+    await db.update('invoices', {'description': description.trim(), 'total': total, 'created_at': createdAt.toIso8601String()}, where: 'id = ?', whereArgs: [id]);
+  }
+
+  Future<int> addPayment(int invoiceId, double amount, String method, String note, [DateTime? paidAt]) =>
       db.insert('payments', {'invoice_id': invoiceId, 'amount': amount,
-        'method': method, 'note': note, 'paid_at': DateTime.now().toIso8601String()});
+        'method': method, 'note': note, 'paid_at': (paidAt ?? DateTime.now()).toIso8601String()});
+
+  Future<void> updatePayment(int id, double amount, String method, String note, DateTime paidAt) async {
+    await db.update('payments', {'amount': amount, 'method': method, 'note': note, 'paid_at': paidAt.toIso8601String()}, where: 'id = ?', whereArgs: [id]);
+  }
 
   Future<int> addExpense(String title, double amount, String note, DateTime spentAt) =>
       db.insert('expenses', {'title': title, 'amount': amount, 'note': note, 'spent_at': spentAt.toIso8601String()});
