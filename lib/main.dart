@@ -13,18 +13,20 @@ void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await ClinicDatabase.instance.initialize();
   final settings = await ClinicDatabase.instance.getSettings();
-  clinicDarkMode.value = (settings['dark_mode'] ?? 'true') == 'true';
+  clinicDarkMode.value = (settings['dark_mode'] ?? 'false') == 'true';
   clinicThemeStyle.value = settings['theme_style'] ?? 'main';
   runApp(const ClinicApp());
 }
 
-final ValueNotifier<bool> clinicDarkMode = ValueNotifier<bool>(true);
+final ValueNotifier<bool> clinicDarkMode = ValueNotifier<bool>(false);
 final ValueNotifier<String> clinicThemeStyle = ValueNotifier<String>('main');
 final ValueNotifier<int> clinicSettingsRevision = ValueNotifier<int>(0);
 Color get navy =>
-    clinicDarkMode.value ? const Color(0xFF0D332D) : const Color(0xFFE8F2EE);
-Color get card => clinicDarkMode.value ? const Color(0xFF164539) : Colors.white;
+    clinicDarkMode.value ? const Color(0xFF163A32) : Colors.white;
+Color get card =>
+    clinicDarkMode.value ? const Color(0xFF24483F) : const Color(0xFFE8ECEA);
 const primary = Color(0xFF024A3C), gold = Color(0xFFD8B23F);
+const positive = Color(0xFF168447), negative = Color(0xFFC0392B);
 const muted = Color(0xFF6D817B);
 
 Future<Map<String, Object?>?> showSearchablePicker(
@@ -193,7 +195,7 @@ class ClinicApp extends StatelessWidget {
                     ? const Color(0xFFD85C9A)
                     : primary;
         final background = style == 'main'
-            ? (dark ? const Color(0xFF0D332D) : const Color(0xFFE8F2EE))
+            ? (dark ? const Color(0xFF163A32) : Colors.white)
             : style == 'green'
             ? const Color(0xFF10291D)
             : style == 'blue'
@@ -204,7 +206,7 @@ class ClinicApp extends StatelessWidget {
                         ? const Color(0xFF152D3D)
                         : const Color(0xFFF4F6F8));
         final surface = style == 'main'
-            ? (dark ? const Color(0xFF164539) : Colors.white)
+            ? (dark ? const Color(0xFF24483F) : const Color(0xFFE8ECEA))
             : style == 'green'
             ? const Color(0xFF1D4430)
             : style == 'blue'
@@ -222,11 +224,17 @@ class ClinicApp extends StatelessWidget {
               colorScheme: ColorScheme.fromSeed(
                   seedColor: seed,
                   brightness: dark ? Brightness.dark : Brightness.light,
-                  surface: surface),
+                  surface: surface).copyWith(
+                      primary: primary,
+                      secondary: gold,
+                      error: negative,
+                      surface: surface,
+                      onSurface: dark ? Colors.white : Colors.black,
+                      onPrimary: Colors.white),
               appBarTheme: AppBarTheme(
-                  backgroundColor:
-                      style == 'main' ? const Color(0xFF024A3C) : primary,
-                  foregroundColor: Colors.white,
+                  backgroundColor: dark ? const Color(0xFF163A32) : Colors.white,
+                  foregroundColor: dark ? Colors.white : Colors.black,
+                  elevation: 0,
                   centerTitle: true),
               inputDecorationTheme: InputDecorationTheme(
                   filled: true,
@@ -323,7 +331,7 @@ class _LoginPageState extends State<LoginPage> {
                                               const EdgeInsets.only(top: 10),
                                           child: Text(error!,
                                               style: const TextStyle(
-                                                  color: Colors.redAccent))),
+                                                  color: negative))),
                                     const SizedBox(height: 18),
                                     SizedBox(
                                         width: double.infinity,
@@ -871,7 +879,7 @@ class _PatientRecordPageState extends State<PatientRecordPage> {
                   FilledButton(
                       onPressed: () => Navigator.pop(c, true),
                       style:
-                          FilledButton.styleFrom(backgroundColor: Colors.red),
+                          FilledButton.styleFrom(backgroundColor: negative),
                       child: const Text('حذف'))
                 ]));
     if (ok == true) {
@@ -1000,7 +1008,7 @@ class _PatientRecordPageState extends State<PatientRecordPage> {
                                     });
                                   },
                                   icon: const Icon(Icons.remove_circle,
-                                      color: Colors.red)))),
+                                      color: negative)))),
                           OutlinedButton.icon(
                               onPressed: () async {
                                 final v = await showSearchablePicker(
@@ -1295,7 +1303,9 @@ class _PatientRecordPageState extends State<PatientRecordPage> {
         Expanded(
             child: Text(title,
                 style: const TextStyle(
-                    fontSize: 19, fontWeight: FontWeight.bold))),
+                    fontSize: 19,
+                    fontWeight: FontWeight.bold,
+                    color: gold))),
         if (action != null) action
       ]));
   String fmt(Object? value) {
@@ -1326,7 +1336,7 @@ class _PatientRecordPageState extends State<PatientRecordPage> {
                         icon: const Icon(Icons.edit, color: gold)),
                     IconButton(
                         onPressed: deletePatientRecord,
-                        icon: const Icon(Icons.delete, color: Colors.red))
+                        icon: const Icon(Icons.delete, color: negative))
                   ]))),
           sectionTitle('الملاحظات الطبية', Icons.medical_information,
               action: FilledButton.icon(
@@ -1382,7 +1392,7 @@ class _PatientRecordPageState extends State<PatientRecordPage> {
                                 if (mounted) setState(load);
                               },
                               icon:
-                                  const Icon(Icons.delete, color: Colors.red)),
+                                  const Icon(Icons.delete, color: negative)),
                           onTap: file.existsSync()
                               ? () => showDialog(
                                   context: context,
@@ -1858,7 +1868,7 @@ class _AppointmentsPageState extends State<AppointmentsPage> {
                         widget.onChanged();
                       },
                       child: const Text('إلغاء الحجز',
-                          style: TextStyle(color: Colors.red))),
+                          style: TextStyle(color: negative))),
                 ])));
   }
 
@@ -1962,7 +1972,7 @@ class _AppointmentsPageState extends State<AppointmentsPage> {
                           width: 26,
                           height: 26,
                           decoration: BoxDecoration(
-                              color: Colors.green,
+                              color: positive,
                               borderRadius: BorderRadius.circular(5))),
                       const SizedBox(width: 5),
                       const Text('متاح')
@@ -1977,7 +1987,7 @@ class _AppointmentsPageState extends State<AppointmentsPage> {
                           width: 26,
                           height: 26,
                           decoration: BoxDecoration(
-                              color: Colors.red,
+                              color: negative,
                               borderRadius: BorderRadius.circular(5))),
                       const SizedBox(width: 5),
                       const Text('محجوز')
@@ -2047,8 +2057,8 @@ class _AppointmentsPageState extends State<AppointmentsPage> {
                                       child: Container(
                                           decoration: BoxDecoration(
                                               color: a == null
-                                                  ? Colors.green.shade700
-                                                  : Colors.red.shade700,
+                                                  ? positive
+                                                  : negative,
                                               borderRadius:
                                                   BorderRadius.circular(12)),
                                           padding: const EdgeInsets.all(10),
@@ -2151,7 +2161,7 @@ class _FinancePageState extends State<FinancePage> {
                               subtitle: Text('السعر: ${item['price']}'),
                               trailing: IconButton(
                                   icon: const Icon(Icons.remove_circle,
-                                      color: Colors.red),
+                                      color: negative),
                                   onPressed: () {
                                     sd(() {
                                       selected.removeAt(i);
@@ -2605,7 +2615,7 @@ class _FinancePageState extends State<FinancePage> {
                                         refresh();
                                       },
                                       icon: const Icon(Icons.delete,
-                                          color: Colors.red))
+                                          color: negative))
                                 ]))))
                         .toList());
               }),
@@ -2742,7 +2752,7 @@ class _MedicalConditionsPageState extends State<MedicalConditionsPage> {
                                 if (mounted) setState(() {});
                               },
                               icon:
-                                  const Icon(Icons.delete, color: Colors.red)),
+                                  const Icon(Icons.delete, color: negative)),
                         ]))))
           ]));
 }
@@ -2864,7 +2874,7 @@ class _ExpensesPageState extends State<ExpensesPage> {
                                 if (mounted) setState(() {});
                               },
                               icon:
-                                  const Icon(Icons.delete, color: Colors.red)),
+                                  const Icon(Icons.delete, color: negative)),
                         ]))))
           ]));
 }
@@ -3374,7 +3384,7 @@ class _SettingsPageState extends State<SettingsPage> {
           const SizedBox(height: 20),
           const Text(
               'تنبيه أمني: هذه نسخة أولية. النسخ الاحتياطية غير مشفرة، وتخزين كلمات المرور الحالي يستخدم SHA-256 دون آلية إبطاء مخصصة. لا تستخدم بيانات مرضى حقيقية قبل مراجعة أمنية وقانونية متخصصة.',
-              style: TextStyle(color: Colors.orangeAccent, fontSize: 12)),
+              style: TextStyle(color: gold, fontSize: 12)),
         ]);
 }
 
@@ -3387,22 +3397,31 @@ class StatCard extends StatelessWidget {
       required this.value,
       required this.icon});
   @override
-  Widget build(BuildContext context) => SizedBox(
-      width: 155,
-      child: Card(
-          color: card,
-          child: Padding(
-              padding: const EdgeInsets.all(15),
-              child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Icon(icon, color: primary, size: 27),
-                    const SizedBox(height: 10),
-                    Text(value,
-                        style: const TextStyle(
-                            fontSize: 24, fontWeight: FontWeight.bold)),
-                    Text(title, style: const TextStyle(color: muted))
-                  ]))));
+  Widget build(BuildContext context) {
+    final valueColor = title == 'المصروفات' || title == 'الديون'
+        ? negative
+        : title == 'الإيرادات' || title == 'الخزنة'
+            ? positive
+            : (clinicDarkMode.value ? Colors.white : Colors.black);
+    return SizedBox(
+        width: 155,
+        child: Card(
+            color: card,
+            child: Padding(
+                padding: const EdgeInsets.all(15),
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(icon, color: gold, size: 27),
+                      const SizedBox(height: 10),
+                      Text(value,
+                          style: TextStyle(
+                              color: valueColor,
+                              fontSize: 24,
+                              fontWeight: FontWeight.bold)),
+                      Text(title, style: const TextStyle(color: muted))
+                    ]))));
+  }
 }
 
 class SimplePage extends StatelessWidget {

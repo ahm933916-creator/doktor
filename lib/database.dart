@@ -47,7 +47,7 @@ class ClinicDatabase {
     _databasePath = dbPath;
     _db = await openDatabase(
       dbPath,
-      version: 9,
+      version: 10,
       onCreate: (db, version) async {
         await _createSchema(db);
         await _seedUsers(db);
@@ -78,6 +78,9 @@ class ClinicDatabase {
         if (oldVersion < 9) {
           await _createV9(db);
         }
+        if (oldVersion < 10) {
+          await _createV10(db);
+        }
       },
     );
     await _migrateDemoCredentials();
@@ -102,7 +105,7 @@ class ClinicDatabase {
       await oldFile.copy(targetPath);
     } else {
       final fresh =
-          await openDatabase(targetPath, version: 8, onCreate: (d, v) async {
+          await openDatabase(targetPath, version: 10, onCreate: (d, v) async {
         await _createSchema(d);
         await _seedUsers(d);
         await _createV5(d);
@@ -131,7 +134,7 @@ class ClinicDatabase {
       'work_start': '09:00',
       'work_end': '17:00',
       'work_days': '0,1,2,3,4,5,6',
-      'dark_mode': 'true',
+      'dark_mode': 'false',
       'theme_style': 'main',
     };
     for (final entry in defaults.entries) {
@@ -184,6 +187,12 @@ class ClinicDatabase {
     await db.update('app_settings', {'setting_value': 'main'},
         where: 'setting_key = ? AND setting_value = ?',
         whereArgs: ['theme_style', 'classic']);
+  }
+
+  Future<void> _createV10(DatabaseExecutor db) async {
+    await db.update('app_settings', {'setting_value': 'false'},
+        where: 'setting_key = ? AND setting_value = ?',
+        whereArgs: ['dark_mode', 'true']);
   }
 
   // Update only untouched demo accounts from earlier app versions.
@@ -249,6 +258,7 @@ class ClinicDatabase {
     await _createV7(db);
     await _createV8(db);
     await _createV9(db);
+    await _createV10(db);
   }
 
   Future<void> _createV4(DatabaseExecutor db) async {
