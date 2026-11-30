@@ -22,10 +22,10 @@ final ValueNotifier<bool> clinicDarkMode = ValueNotifier<bool>(true);
 final ValueNotifier<String> clinicThemeStyle = ValueNotifier<String>('main');
 final ValueNotifier<int> clinicSettingsRevision = ValueNotifier<int>(0);
 Color get navy =>
-    clinicDarkMode.value ? const Color(0xFF152D3D) : const Color(0xFFF4F6F8);
-Color get card => clinicDarkMode.value ? const Color(0xFF203D50) : Colors.white;
-const purple = Color(0xFFA238C2), gold = Color(0xFFE5C34F);
-const muted = Color(0xFF9AAAB5);
+    clinicDarkMode.value ? const Color(0xFF0D332D) : const Color(0xFFE8F2EE);
+Color get card => clinicDarkMode.value ? const Color(0xFF164539) : Colors.white;
+const primary = Color(0xFF024A3C), gold = Color(0xFFD8B23F);
+const muted = Color(0xFF6D817B);
 
 Future<Map<String, Object?>?> showSearchablePicker(
     BuildContext context,
@@ -184,16 +184,16 @@ class ClinicApp extends StatelessWidget {
       builder: (context, style, _) {
         final dark = clinicDarkMode.value;
         final seed = style == 'main'
-            ? const Color(0xFF006B5B)
+            ? const Color(0xFF024A3C)
             : style == 'green'
             ? const Color(0xFF2E7D52)
             : style == 'blue'
                 ? const Color(0xFF1976D2)
                 : style == 'pink'
                     ? const Color(0xFFD85C9A)
-                    : purple;
+                    : primary;
         final background = style == 'main'
-            ? (dark ? const Color(0xFF0D332D) : const Color(0xFFEAF6F3))
+            ? (dark ? const Color(0xFF0D332D) : const Color(0xFFE8F2EE))
             : style == 'green'
             ? const Color(0xFF10291D)
             : style == 'blue'
@@ -204,7 +204,7 @@ class ClinicApp extends StatelessWidget {
                         ? const Color(0xFF152D3D)
                         : const Color(0xFFF4F6F8));
         final surface = style == 'main'
-            ? (dark ? const Color(0xFF16483E) : Colors.white)
+            ? (dark ? const Color(0xFF164539) : Colors.white)
             : style == 'green'
             ? const Color(0xFF1D4430)
             : style == 'blue'
@@ -225,7 +225,7 @@ class ClinicApp extends StatelessWidget {
                   surface: surface),
               appBarTheme: AppBarTheme(
                   backgroundColor:
-                      style == 'main' ? const Color(0xFF006B5B) : purple,
+                      style == 'main' ? const Color(0xFF024A3C) : primary,
                   foregroundColor: Colors.white,
                   centerTitle: true),
               inputDecorationTheme: InputDecorationTheme(
@@ -286,7 +286,7 @@ class _LoginPageState extends State<LoginPage> {
                                   children: [
                                     const CircleAvatar(
                                         radius: 42,
-                                        backgroundColor: purple,
+                                        backgroundColor: primary,
                                         child: Icon(Icons.medical_services,
                                             size: 42)),
                                     const SizedBox(height: 18),
@@ -329,7 +329,7 @@ class _LoginPageState extends State<LoginPage> {
                                         width: double.infinity,
                                         child: FilledButton(
                                             style: FilledButton.styleFrom(
-                                                backgroundColor: purple,
+                                                backgroundColor: primary,
                                                 padding:
                                                     const EdgeInsets.all(15)),
                                             onPressed: busy ? null : login,
@@ -398,7 +398,7 @@ class _ClinicHomePageState extends State<ClinicHomePage> {
           body: IndexedStack(index: selected, children: pages),
           bottomNavigationBar: NavigationBar(
               backgroundColor: card,
-              indicatorColor: purple.withValues(alpha: .25),
+              indicatorColor: primary.withValues(alpha: .25),
               selectedIndex: selected,
               onDestinationSelected: (i) => setState(() => selected = i),
               destinations: const [
@@ -475,7 +475,7 @@ class _DashboardPageState extends State<DashboardPage> {
           const SizedBox(height: 12),
           Wrap(spacing: 10, runSpacing: 10, children: [
             FilledButton.icon(
-                style: FilledButton.styleFrom(backgroundColor: purple),
+                style: FilledButton.styleFrom(backgroundColor: primary),
                 onPressed: () => widget.onNavigate(2),
                 icon: const Icon(Icons.event_available),
                 label: const Text('حجز موعد')),
@@ -703,7 +703,7 @@ class _PatientsPageState extends State<PatientsPage> {
                                 horizontal: 12, vertical: 5),
                             child: ListTile(
                               leading: const CircleAvatar(
-                                  backgroundColor: purple,
+                                  backgroundColor: primary,
                                   child: Icon(Icons.person)),
                               title: Text('${patient['name']}'),
                               subtitle: Text(
@@ -724,7 +724,7 @@ class _PatientsPageState extends State<PatientsPage> {
                 width: double.infinity,
                 child: FilledButton.icon(
                     style: FilledButton.styleFrom(
-                        backgroundColor: purple,
+                        backgroundColor: primary,
                         padding: const EdgeInsets.all(14)),
                     onPressed: addPatient,
                     icon: const Icon(Icons.person_add),
@@ -2528,7 +2528,7 @@ class _FinancePageState extends State<FinancePage> {
           const SizedBox(height: 14),
           Wrap(spacing: 8, runSpacing: 8, children: [
             FilledButton.icon(
-                style: FilledButton.styleFrom(backgroundColor: purple),
+                style: FilledButton.styleFrom(backgroundColor: primary),
                 onPressed: newInvoice,
                 icon: const Icon(Icons.add),
                 label: const Text('فاتورة جديدة')),
@@ -3228,12 +3228,6 @@ class _SettingsPageState extends State<SettingsPage> {
                   subtitle: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        const SizedBox(height: 8),
-                        ClipRRect(
-                            borderRadius: BorderRadius.circular(12),
-                            child: Image.asset('assets/images/main_theme.jpg',
-                                height: 120, fit: BoxFit.cover)),
-                        const SizedBox(height: 8),
                         DropdownButton<String>(
                             isExpanded: true,
                             value: clinicThemeStyle.value,
@@ -3402,7 +3396,7 @@ class StatCard extends StatelessWidget {
               child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(icon, color: purple, size: 27),
+                    Icon(icon, color: primary, size: 27),
                     const SizedBox(height: 10),
                     Text(value,
                         style: const TextStyle(
