@@ -47,7 +47,7 @@ class ClinicDatabase {
     _databasePath = dbPath;
     _db = await openDatabase(
       dbPath,
-      version: 8,
+      version: 9,
       onCreate: (db, version) async {
         await _createSchema(db);
         await _seedUsers(db);
@@ -74,6 +74,9 @@ class ClinicDatabase {
         }
         if (oldVersion < 8) {
           await _createV8(db);
+        }
+        if (oldVersion < 9) {
+          await _createV9(db);
         }
       },
     );
@@ -129,7 +132,7 @@ class ClinicDatabase {
       'work_end': '17:00',
       'work_days': '0,1,2,3,4,5,6',
       'dark_mode': 'true',
-      'theme_style': 'classic',
+      'theme_style': 'main',
     };
     for (final entry in defaults.entries) {
       await db.insert('app_settings',
@@ -173,8 +176,14 @@ class ClinicDatabase {
 
   Future<void> _createV8(DatabaseExecutor db) async {
     await db.insert('app_settings',
-        {'setting_key': 'theme_style', 'setting_value': 'classic'},
+        {'setting_key': 'theme_style', 'setting_value': 'main'},
         conflictAlgorithm: ConflictAlgorithm.ignore);
+  }
+
+  Future<void> _createV9(DatabaseExecutor db) async {
+    await db.update('app_settings', {'setting_value': 'main'},
+        where: 'setting_key = ? AND setting_value = ?',
+        whereArgs: ['theme_style', 'classic']);
   }
 
   // Update only untouched demo accounts from earlier app versions.
@@ -239,6 +248,7 @@ class ClinicDatabase {
     await _createV6(db);
     await _createV7(db);
     await _createV8(db);
+    await _createV9(db);
   }
 
   Future<void> _createV4(DatabaseExecutor db) async {

@@ -14,12 +14,12 @@ void main() async {
   await ClinicDatabase.instance.initialize();
   final settings = await ClinicDatabase.instance.getSettings();
   clinicDarkMode.value = (settings['dark_mode'] ?? 'true') == 'true';
-  clinicThemeStyle.value = settings['theme_style'] ?? 'classic';
+  clinicThemeStyle.value = settings['theme_style'] ?? 'main';
   runApp(const ClinicApp());
 }
 
 final ValueNotifier<bool> clinicDarkMode = ValueNotifier<bool>(true);
-final ValueNotifier<String> clinicThemeStyle = ValueNotifier<String>('classic');
+final ValueNotifier<String> clinicThemeStyle = ValueNotifier<String>('main');
 final ValueNotifier<int> clinicSettingsRevision = ValueNotifier<int>(0);
 Color get navy =>
     clinicDarkMode.value ? const Color(0xFF152D3D) : const Color(0xFFF4F6F8);
@@ -183,14 +183,18 @@ class ClinicApp extends StatelessWidget {
       valueListenable: clinicThemeStyle,
       builder: (context, style, _) {
         final dark = clinicDarkMode.value;
-        final seed = style == 'green'
+        final seed = style == 'main'
+            ? const Color(0xFF006B5B)
+            : style == 'green'
             ? const Color(0xFF2E7D52)
             : style == 'blue'
                 ? const Color(0xFF1976D2)
                 : style == 'pink'
                     ? const Color(0xFFD85C9A)
                     : purple;
-        final background = style == 'green'
+        final background = style == 'main'
+            ? (dark ? const Color(0xFF0D332D) : const Color(0xFFEAF6F3))
+            : style == 'green'
             ? const Color(0xFF10291D)
             : style == 'blue'
                 ? const Color(0xFFF2F7FF)
@@ -199,7 +203,9 @@ class ClinicApp extends StatelessWidget {
                     : (dark
                         ? const Color(0xFF152D3D)
                         : const Color(0xFFF4F6F8));
-        final surface = style == 'green'
+        final surface = style == 'main'
+            ? (dark ? const Color(0xFF16483E) : Colors.white)
+            : style == 'green'
             ? const Color(0xFF1D4430)
             : style == 'blue'
                 ? Colors.white
@@ -217,8 +223,9 @@ class ClinicApp extends StatelessWidget {
                   seedColor: seed,
                   brightness: dark ? Brightness.dark : Brightness.light,
                   surface: surface),
-              appBarTheme: const AppBarTheme(
-                  backgroundColor: purple,
+              appBarTheme: AppBarTheme(
+                  backgroundColor:
+                      style == 'main' ? const Color(0xFF006B5B) : purple,
                   foregroundColor: Colors.white,
                   centerTitle: true),
               inputDecorationTheme: InputDecorationTheme(
@@ -3218,25 +3225,37 @@ class _SettingsPageState extends State<SettingsPage> {
               color: card,
               child: ListTile(
                   title: const Text('التنسيق العام'),
-                  subtitle: DropdownButton<String>(
-                      isExpanded: true,
-                      value: clinicThemeStyle.value,
-                      items: const [
-                        DropdownMenuItem(
-                            value: 'classic', child: Text('نهدي مع الأسود')),
-                        DropdownMenuItem(
-                            value: 'green', child: Text('ذهبي مع أخضر')),
-                        DropdownMenuItem(
-                            value: 'blue', child: Text('أبيض مع أزرق')),
-                        DropdownMenuItem(
-                            value: 'pink', child: Text('زهري نسائي'))
-                      ],
-                      onChanged: (v) {
-                        if (v != null)
-                          setState(() {
-                            clinicThemeStyle.value = v;
-                          });
-                      }))),
+                  subtitle: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        const SizedBox(height: 8),
+                        ClipRRect(
+                            borderRadius: BorderRadius.circular(12),
+                            child: Image.asset('assets/images/main_theme.jpg',
+                                height: 120, fit: BoxFit.cover)),
+                        const SizedBox(height: 8),
+                        DropdownButton<String>(
+                            isExpanded: true,
+                            value: clinicThemeStyle.value,
+                            items: const [
+                              DropdownMenuItem(
+                                  value: 'main', child: Text('رئيسي')),
+                              DropdownMenuItem(
+                                  value: 'classic', child: Text('نهدي مع الأسود')),
+                              DropdownMenuItem(
+                                  value: 'green', child: Text('ذهبي مع أخضر')),
+                              DropdownMenuItem(
+                                  value: 'blue', child: Text('أبيض مع أزرق')),
+                              DropdownMenuItem(
+                                  value: 'pink', child: Text('زهري نسائي'))
+                            ],
+                            onChanged: (v) {
+                              if (v != null)
+                                setState(() {
+                                  clinicThemeStyle.value = v;
+                                });
+                            })
+                      ]))),
           Card(
               color: card,
               child: SwitchListTile(
